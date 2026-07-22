@@ -35,13 +35,21 @@
 
       <!-- 溯源信息 -->
       <div v-if="sources.length > 0" style="margin-top: 16px">
-        <h4 style="margin: 0 0 8px; color: var(--text-secondary)">参考文档：</h4>
-        <SourceCard
-          v-for="(source, i) in sources"
-          :key="i"
-          :source="source"
-          style="margin-bottom: 8px"
-        />
+        <el-collapse v-model="sourceCollapseActive">
+          <el-collapse-item name="sources">
+            <template #title>
+              <span style="color: var(--text-secondary); font-weight: 500">
+                参考文档 ({{ sources.length }})
+              </span>
+            </template>
+            <SourceCard
+              v-for="(source, i) in sources"
+              :key="i"
+              :source="source"
+              style="margin-bottom: 8px"
+            />
+          </el-collapse-item>
+        </el-collapse>
       </div>
 
       <!-- 相似问题 -->
@@ -55,38 +63,32 @@
 </template>
 
 <script setup>
-import { ref, nextTick, onMounted } from 'vue'
+import { ref, nextTick } from 'vue'
+import { storeToRefs } from 'pinia'
 import { Refresh } from '@element-plus/icons-vue'
 import { chatConversation } from '@/api/query'
+import { useQueryStore } from '@/stores/query'
 import ChatMessage from '@/components/query/ChatMessage.vue'
 import SourceCard from '@/components/query/SourceCard.vue'
 import SimilarQuestions from '@/components/query/SimilarQuestions.vue'
 
-const messages = ref([])
+const queryStore = useQueryStore()
+// 使用 storeToRefs 保持响应式
+const { messages, sources, similarQuestions, sessionId } = storeToRefs(queryStore)
+
 const question = ref('')
 const loading = ref(false)
-const sources = ref([])
-const similarQuestions = ref([])
 const messagesRef = ref(null)
-const sessionId = ref('')
-
-onMounted(() => {
-  // 添加欢迎消息
-  messages.value.push({
-    role: 'assistant',
-    content: '您好！我是企业知识库智能助手。请提出您的问题，我将基于知识库中的文档为您解答。',
-  })
-})
+const sourceCollapseActive = ref([]) // 默认折叠（空数组表示所有项都折叠）
 
 async function handleSend() {
   const q = question.value.trim()
   if (!q || loading.value) return
 
-  messages.value.push({ role: 'user', content: q })
+  queryStore.addMessage('user', q)
   question.value = ''
   loading.value = true
-  sources.value = []
-  similarQuestions.value = []
+  sourceCollapseActive.value = [] // 重置为折叠状态
 
   try {
     const res = await chatConversation({
@@ -98,15 +100,10 @@ async function handleSend() {
       })),
     })
 
-    messages.value.push({ role: 'assistant', content: res.answer })
-    sources.value = res.sources || []
-    similarQuestions.value = res.similar_questions || []
-    sessionId.value = res.session_id || ''
+    queryStore.addMessage('assistant', res.answer)
+    queryStore.updateContext(res.sources, res.similar_questions, res.session_id)
   } catch (err) {
-    messages.value.push({
-      role: 'assistant',
-      content: '抱歉，回答时出现错误，请稍后重试。',
-    })
+    queryStore.addMessage('assistant', '抱歉，回答时出现错误，请稍后重试。')
   } finally {
     loading.value = false
     scrollToBottom()
@@ -114,12 +111,7 @@ async function handleSend() {
 }
 
 function clearMessages() {
-  messages.value = [
-    { role: 'assistant', content: '对话已清空，请提出新的问题。' },
-  ]
-  sources.value = []
-  similarQuestions.value = []
-  sessionId.value = ''
+  queryStore.clearChat()
 }
 
 function handleSelectQuestion(q) {

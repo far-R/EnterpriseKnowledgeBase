@@ -109,9 +109,10 @@ class IndexManager:
 
     def clean_orphan_vectors(self):
         """清理无对应文档的孤立向量（遍历所有 Collection）"""
-        collections = self.client.list_collections()
+        collection_names = self.client.list_collections()
         cleaned = 0
-        for col in collections:
+        for col_name in collection_names:
+            col = self.client.get_collection(col_name)
             all_data = col.get()
             if not all_data or not all_data.get("ids"):
                 continue
@@ -127,16 +128,17 @@ class IndexManager:
 
     def get_index_status(self) -> dict:
         """获取索引状态"""
-        collections = self.client.list_collections()
+        collection_names = self.client.list_collections()
         total_chunks = 0
         categories = []
-        for col in collections:
-            count = col.count()
+        for col_name in collection_names:
+            col = self.client.get_collection(col_name)
+            count = len(col.get()["ids"])
             total_chunks += count
             cat_id = col.metadata.get("category_id", "unknown") if col.metadata else "unknown"
             categories.append({"category_id": cat_id, "chunks": count})
         return {
-            "total_collections": len(collections),
+            "total_collections": len(collection_names),
             "total_chunks": total_chunks,
             "categories": categories,
         }

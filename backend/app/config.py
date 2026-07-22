@@ -14,8 +14,8 @@ class Settings(BaseSettings):
     deepseek_model: str = "deepseek-chat"
 
     # Embedding 模型
-    embedding_model_name: str = "BAAI/bge-large-zh-v1.5"
-    embedding_model_path: str = "models/bge-large-zh-v1.5"
+    embedding_model_name: str = "BAAI/bge-base-zh-v1.5"
+    embedding_model_path: str = "/data/fyf/models/bge-base-zh-v1.5"
 
     # Chroma 持久化
     chroma_persist_dir: str = "data/chroma_db"
