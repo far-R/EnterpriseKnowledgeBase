@@ -73,7 +73,11 @@ function handleSelectRole(id) {
   activeRole.value = id
   const r = roles.value.find((r) => r.id === id)
   if (r) {
-    selectedRole.value = { ...r }
+    // 深拷贝，确保权限数组也被复制
+    selectedRole.value = {
+      ...r,
+      permissions: [...(r.permissions || [])]
+    }
   }
 }
 
@@ -93,7 +97,16 @@ async function handleSave() {
     ElMessage.success('权限已保存')
     // 刷新角色列表
     roles.value = await getRoles()
-  } catch {
+    // 更新当前选中角色的数据
+    const updatedRole = roles.value.find(r => r.id === activeRole.value)
+    if (updatedRole) {
+      selectedRole.value = {
+        ...updatedRole,
+        permissions: [...(updatedRole.permissions || [])]
+      }
+    }
+  } catch (err) {
+    console.error('保存权限失败:', err)
     ElMessage.error('保存失败')
   }
 }

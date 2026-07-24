@@ -1,5 +1,6 @@
 <template>
   <el-tree
+    ref="treeRef"
     :data="treeData"
     :props="defaultProps"
     :default-checked-keys="modelValue"
@@ -11,7 +12,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 
 const props = defineProps({
   modelValue: { type: Array, default: () => [] },
@@ -19,6 +20,8 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue'])
+
+const treeRef = ref(null)
 
 const defaultProps = {
   children: 'children',
@@ -72,9 +75,28 @@ const treeData = computed(() => [
   },
 ])
 
+// 监听 modelValue 变化，更新树的勾选状态
+watch(() => props.modelValue, (newVal) => {
+  if (treeRef.value && newVal) {
+    nextTick(() => {
+      // 清除当前勾选状态
+      treeRef.value.setCheckedKeys([])
+      // 设置新的勾选状态（只设置叶子节点）
+      treeRef.value.setCheckedKeys(newVal, false)
+    })
+  }
+}, { immediate: true })
+
 function handleCheck() {
-  // Tree 组件的 getCheckedKeys 需要通过 ref
-  // 这里用事件传递，实际使用需要 ref
-  emit('update:modelValue', props.modelValue)
+  if (treeRef.value) {
+    // 获取所有被勾选的节点（包括半选状态的父节点）
+    const checkedKeys = treeRef.value.getCheckedKeys()
+    const halfCheckedKeys = treeRef.value.getHalfCheckedKeys()
+    // 只返回叶子节点的权限（实际权限ID）
+    const allCheckedKeys = [...checkedKeys, ...halfCheckedKeys]
+    // 过滤出叶子节点（包含冒号的是实际权限）
+    const leafKeys = allCheckedKeys.filter(key => key.includes(':'))
+    emit('update:modelValue', leafKeys)
+  }
 }
 </script>
