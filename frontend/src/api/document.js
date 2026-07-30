@@ -42,6 +42,28 @@ export function getCategories() {
   return request.get('/documents/categories')
 }
 
+export function getCategory(catId) {
+  return request.get(`/documents/categories/${catId}`)
+}
+
 export function createCategory(data) {
   return request.post('/documents/categories', data)
+}
+
+export function updateCategory(catId, data) {
+  return request.put(`/documents/categories/${catId}`, data)
+}
+
+// moveTo 为空时后端把文档迁到默认分类
+export function deleteCategory(catId, moveTo) {
+  return request.delete(`/documents/categories/${catId}`, {
+    params: moveTo ? { move_to: moveTo } : {},
+  })
+}
+
+export function moveDocuments(docIds, categoryId) {
+  return request.post('/documents/categories/move-documents', {
+    doc_ids: docIds,
+    category_id: categoryId,
+  })
 }

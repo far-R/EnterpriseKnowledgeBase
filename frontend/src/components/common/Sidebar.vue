@@ -16,7 +16,7 @@
       <template v-for="group in navGroups" :key="group.title">
         <div v-show="!collapsed" class="group-label">{{ group.title }}</div>
         <el-menu
-          :default-active="route.path"
+          :default-active="activeMenu"
           :collapse="collapsed"
           :collapse-transition="false"
           router
@@ -118,6 +118,16 @@ const navGroups = computed(() => {
 
   groups.push({ title: '管理', items: manage })
   return groups
+})
+
+// 子页面（如 /knowledge/cat_xxx、/documents/doc_xxx）也要点亮所属的一级入口。
+// 取最长前缀匹配，这样 /documents/upload 命中自己而非 /documents。
+const activeMenu = computed(() => {
+  const paths = navGroups.value.flatMap((g) => g.items.map((i) => i.path))
+  const matched = paths
+    .filter((p) => route.path === p || route.path.startsWith(`${p}/`))
+    .sort((a, b) => b.length - a.length)
+  return matched[0] || route.path
 })
 </script>
 

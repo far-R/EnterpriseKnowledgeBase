@@ -102,6 +102,41 @@ class IndexManager:
             return len(results["ids"])
         return 0
 
+    def move_document(self, doc_id: str, from_category: str, to_category: str) -> int:
+        """把文档的全部切片从一个分类集合迁移到另一个
+
+        检索是按 collection（即分类）过滤的，所以改文档分类必须同步搬向量，
+        否则会出现"列表已换分类、检索仍从旧分类命中"的不一致。
+        这里复用已有向量，不重新做 embedding。
+        """
+        if from_category == to_category:
+            return 0
+
+        src = self.get_or_create_collection(from_category)
+        results = src.get(
+            where={"document_id": doc_id},
+            include=["documents", "embeddings", "metadatas"],
+        )
+        ids = results.get("ids") or []
+        if len(ids) == 0:
+            return 0
+
+        metadatas = []
+        for meta in results.get("metadatas") or []:
+            meta = dict(meta or {})
+            meta["category"] = to_category
+            metadatas.append(meta)
+
+        dst = self.get_or_create_collection(to_category)
+        dst.add(
+            ids=ids,
+            documents=results.get("documents"),
+            embeddings=results.get("embeddings"),
+            metadatas=metadatas,
+        )
+        src.delete(ids=ids)
+        return len(ids)
+
     def rebuild_index(self, category: str = "default"):
         """重建索引（删除后重建 Collection）"""
         self.delete_collection(category)

@@ -64,6 +64,7 @@ async def list_documents(
     file_type: Optional[str] = None,
     is_archived: Optional[bool] = None,
     keyword: Optional[str] = None,
+    include_children: bool = False,
     doc_service: DocumentService = Depends(get_doc_service),
     _=Depends(require_view),
 ):
@@ -75,6 +76,7 @@ async def list_documents(
         file_type=file_type,
         is_archived=is_archived,
         keyword=keyword,
+        include_children=include_children,
     )
 
 
@@ -98,11 +100,135 @@ class CreateCategoryRequest(BaseModel):
 @router.post("/categories")
 async def create_category(
     body: CreateCategoryRequest,
+    user: dict = Depends(get_current_user),
     doc_service: DocumentService = Depends(get_doc_service),
+    log_service: LogService = Depends(get_log_service),
     _=Depends(require_edit),
 ):
     """新建分类目录"""
-    return doc_service.create_category(body.name, body.parent_id, body.description)
+    try:
+        result = doc_service.create_category(body.name, body.parent_id, body.description)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log_service.log_operation(
+        user_id=user["id"],
+        username=user.get("display_name", ""),
+        action="category:create",
+        target=body.name,
+        detail=f"新建分类 {body.name}" + (f"（父分类 {body.parent_id}）" if body.parent_id else ""),
+    )
+    return result
+
+
+class MoveDocumentsRequest(BaseModel):
+    doc_ids: list[str]
+    category_id: str
+
+
+@router.post("/categories/move-documents")
+async def move_documents(
+    body: MoveDocumentsRequest,
+    user: dict = Depends(get_current_user),
+    doc_service: DocumentService = Depends(get_doc_service),
+    log_service: LogService = Depends(get_log_service),
+    _=Depends(require_edit),
+):
+    """批量把文档移动到指定分类（同步迁移向量）"""
+    try:
+        result = doc_service.move_documents(body.doc_ids, body.category_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log_service.log_operation(
+        user_id=user["id"],
+        username=user.get("display_name", ""),
+        action="category:move_documents",
+        target=body.category_id,
+        detail=f"移动 {result['moved_count']} 个文档到分类 {body.category_id}",
+    )
+    return result
+
+
+@router.get("/categories/{cat_id}")
+async def get_category(
+    cat_id: str,
+    doc_service: DocumentService = Depends(get_doc_service),
+    _=Depends(require_view),
+):
+    """分类详情（含子分类与路径）"""
+    cat = doc_service.get_category(cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="分类不存在")
+    return cat
+
+
+class UpdateCategoryRequest(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    parent_id: Optional[str] = None
+    # 单独用一个开关区分"不改父级"和"移到顶层"，因为两者的 parent_id 都是 None
+    change_parent: bool = False
+
+
+@router.put("/categories/{cat_id}")
+async def update_category(
+    cat_id: str,
+    body: UpdateCategoryRequest,
+    user: dict = Depends(get_current_user),
+    doc_service: DocumentService = Depends(get_doc_service),
+    log_service: LogService = Depends(get_log_service),
+    _=Depends(require_edit),
+):
+    """更新分类"""
+    try:
+        cat = doc_service.update_category(
+            cat_id,
+            name=body.name,
+            description=body.description,
+            parent_id=body.parent_id,
+            change_parent=body.change_parent,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    if not cat:
+        raise HTTPException(status_code=404, detail="分类不存在")
+    log_service.log_operation(
+        user_id=user["id"],
+        username=user.get("display_name", ""),
+        action="category:update",
+        target=cat.get("name", cat_id),
+        detail=f"更新分类 {cat.get('name', cat_id)}",
+    )
+    return cat
+
+
+@router.delete("/categories/{cat_id}")
+async def delete_category(
+    cat_id: str,
+    move_to: Optional[str] = None,
+    user: dict = Depends(get_current_user),
+    doc_service: DocumentService = Depends(get_doc_service),
+    log_service: LogService = Depends(get_log_service),
+    _=Depends(require_delete),
+):
+    """删除分类（含子分类），其下文档迁移到 move_to，默认迁到默认分类"""
+    cat = doc_service.get_category(cat_id)
+    if not cat:
+        raise HTTPException(status_code=404, detail="分类不存在")
+    try:
+        result = doc_service.delete_category(cat_id, move_to)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    log_service.log_operation(
+        user_id=user["id"],
+        username=user.get("display_name", ""),
+        action="category:delete",
+        target=cat.get("name", cat_id),
+        detail=(
+            f"删除分类 {cat.get('name', cat_id)}（含 {result['deleted_categories']} 个分类），"
+            f"迁移 {result['moved_documents']} 个文档"
+        ),
+    )
+    return {"message": "分类已删除", **result}
 
 
 @router.get("/{doc_id}")
@@ -118,12 +244,16 @@ async def get_document(
     return doc
 
 
+class UpdateDocumentRequest(BaseModel):
+    category_id: Optional[str] = None
+    tags: Optional[str] = None
+    weight: Optional[float] = None
+
+
 @router.put("/{doc_id}")
 async def update_document(
     doc_id: str,
-    category_id: Optional[str] = None,
-    tags: Optional[str] = None,
-    weight: Optional[float] = None,
+    body: UpdateDocumentRequest,
     user: dict = Depends(get_current_user),
     doc_service: DocumentService = Depends(get_doc_service),
     log_service: LogService = Depends(get_log_service),
@@ -131,14 +261,17 @@ async def update_document(
 ):
     """更新文档信息"""
     updates = {}
-    if category_id is not None:
-        updates["category_id"] = category_id
-    if tags is not None:
-        updates["tags"] = [t.strip() for t in tags.split(",") if t.strip()]
-    if weight is not None:
-        updates["weight"] = weight
+    if body.category_id is not None:
+        updates["category_id"] = body.category_id
+    if body.tags is not None:
+        updates["tags"] = [t.strip() for t in body.tags.split(",") if t.strip()]
+    if body.weight is not None:
+        updates["weight"] = body.weight
 
-    doc = doc_service.update_document(doc_id, updates)
+    try:
+        doc = doc_service.update_document(doc_id, updates)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not doc:
         raise HTTPException(status_code=404, detail="文档不存在")
 

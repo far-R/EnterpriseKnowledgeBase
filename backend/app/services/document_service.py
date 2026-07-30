@@ -35,10 +35,25 @@ class DocumentService:
         self.index_manager = IndexManager(embed_model)
         self.file_utils = FileUtils()
 
+    DEFAULT_CATEGORY_ID = "default"
+
     def _ensure_meta(self):
-        """确保元数据文件存在"""
+        """确保元数据文件存在，且默认分类始终可见"""
         if not os.path.exists(self.meta_file):
             self._save_meta({"documents": {}, "categories": {}, "versions": {}})
+
+        meta = self._load_meta()
+        cats = meta.setdefault("categories", {})
+        if self.DEFAULT_CATEGORY_ID not in cats:
+            # 上传时 category_id 默认为 default，若不建档则列表里会显示"未分类"、
+            # 下拉框里也选不到，无法把文档移回来
+            cats[self.DEFAULT_CATEGORY_ID] = {
+                "name": "默认分类",
+                "parent_id": None,
+                "description": "未指定分类的文档默认归入此处",
+                "created_at": datetime.now().isoformat(),
+            }
+            self._save_meta(meta)
 
     def _load_meta(self) -> dict:
         try:
@@ -53,35 +68,132 @@ class DocumentService:
 
     # ===== 分类管理 =====
 
-    def get_categories(self) -> list:
-        """获取分类目录列表"""
-        meta = self._load_meta()
+    def _build_category_nodes(self, meta: dict) -> dict:
+        """构造 cat_id -> 节点 的映射，节点含直属/累计文档数"""
         cats = meta.get("categories", {})
-        result = []
+        docs = list(meta.get("documents", {}).values())
+
+        direct_count = {}
+        for d in docs:
+            cid = d.get("category_id") or self.DEFAULT_CATEGORY_ID
+            direct_count[cid] = direct_count.get(cid, 0) + 1
+
+        nodes = {}
         for cat_id, cat in cats.items():
-            result.append({
+            parent_id = cat.get("parent_id")
+            # 父分类已被删除时挂回顶层，避免节点丢失
+            if parent_id and parent_id not in cats:
+                parent_id = None
+            nodes[cat_id] = {
                 "id": cat_id,
                 "name": cat.get("name", ""),
-                "parent_id": cat.get("parent_id"),
+                "parent_id": parent_id,
                 "description": cat.get("description", ""),
+                "created_at": cat.get("created_at", ""),
+                "is_default": cat_id == self.DEFAULT_CATEGORY_ID,
+                "doc_count": direct_count.get(cat_id, 0),
+                "total_doc_count": direct_count.get(cat_id, 0),
                 "children": [],
-            })
-        # 构建树形结构
+            }
+        return nodes
+
+    def get_categories(self) -> list:
+        """获取分类目录树（含文档数统计）"""
+        meta = self._load_meta()
+        nodes = self._build_category_nodes(meta)
+
         tree = []
-        cat_map = {c["id"]: c for c in result}
-        for c in result:
-            if c["parent_id"] and c["parent_id"] in cat_map:
-                cat_map[c["parent_id"]]["children"].append(c)
+        for node in nodes.values():
+            parent = nodes.get(node["parent_id"]) if node["parent_id"] else None
+            if parent:
+                parent["children"].append(node)
             else:
-                tree.append(c)
+                tree.append(node)
+
+        # 自底向上累加子孙文档数
+        def accumulate(node):
+            total = node["doc_count"]
+            for child in node["children"]:
+                total += accumulate(child)
+            node["total_doc_count"] = total
+            return total
+
+        for root in tree:
+            accumulate(root)
+
+        tree.sort(key=lambda c: (not c["is_default"], c.get("created_at", "")))
         return tree
+
+    def get_category(self, cat_id: str) -> Optional[dict]:
+        """获取单个分类（含直属子分类与祖先路径）"""
+        meta = self._load_meta()
+        if cat_id not in meta.get("categories", {}):
+            return None
+
+        nodes = self._build_category_nodes(meta)
+
+        # 累计文档数：自身 + 全部子孙
+        children_map = {}
+        for node in nodes.values():
+            if node["parent_id"]:
+                children_map.setdefault(node["parent_id"], []).append(node)
+
+        def total_of(cid):
+            total = nodes[cid]["doc_count"]
+            for child in children_map.get(cid, []):
+                total += total_of(child["id"])
+            return total
+
+        for node in nodes.values():
+            node["total_doc_count"] = total_of(node["id"])
+
+        current = dict(nodes[cat_id])
+        current["children"] = [dict(c) for c in children_map.get(cat_id, [])]
+        current["children"].sort(key=lambda c: c.get("created_at", ""))
+
+        # 面包屑路径（根 -> 当前）
+        path = []
+        cursor = nodes[cat_id]
+        seen = set()
+        while cursor and cursor["id"] not in seen:
+            seen.add(cursor["id"])
+            path.insert(0, {"id": cursor["id"], "name": cursor["name"]})
+            cursor = nodes.get(cursor["parent_id"]) if cursor["parent_id"] else None
+        current["path"] = path
+        return current
+
+    def _descendant_ids(self, cats: dict, cat_id: str) -> list:
+        """收集某分类的全部子孙分类 ID"""
+        children_map = {}
+        for cid, cat in cats.items():
+            pid = cat.get("parent_id")
+            if pid:
+                children_map.setdefault(pid, []).append(cid)
+
+        result = []
+        stack = list(children_map.get(cat_id, []))
+        while stack:
+            cid = stack.pop()
+            if cid in result:
+                continue
+            result.append(cid)
+            stack.extend(children_map.get(cid, []))
+        return result
 
     def create_category(self, name: str, parent_id: str = None,
                         description: str = "") -> dict:
         """创建分类目录"""
+        name = (name or "").strip()
+        if not name:
+            raise ValueError("分类名称不能为空")
+
         meta = self._load_meta()
+        cats = meta.setdefault("categories", {})
+        if parent_id and parent_id not in cats:
+            raise ValueError("父分类不存在")
+
         cat_id = f"cat_{uuid.uuid4().hex[:8]}"
-        meta.setdefault("categories", {})[cat_id] = {
+        cats[cat_id] = {
             "name": name,
             "parent_id": parent_id,
             "description": description,
@@ -89,6 +201,108 @@ class DocumentService:
         }
         self._save_meta(meta)
         return {"id": cat_id, "name": name, "parent_id": parent_id, "description": description}
+
+    def update_category(self, cat_id: str, name: str = None,
+                        description: str = None,
+                        parent_id: str = None,
+                        change_parent: bool = False) -> Optional[dict]:
+        """更新分类。change_parent 为真时才改动父级（parent_id=None 表示移到顶层）"""
+        meta = self._load_meta()
+        cats = meta.get("categories", {})
+        if cat_id not in cats:
+            return None
+
+        if cat_id == self.DEFAULT_CATEGORY_ID and (name is not None or description is not None):
+            raise ValueError("默认分类的名称和描述不可修改")
+
+        if name is not None:
+            name = name.strip()
+            if not name:
+                raise ValueError("分类名称不能为空")
+            cats[cat_id]["name"] = name
+
+        if description is not None:
+            cats[cat_id]["description"] = description
+
+        if change_parent:
+            if cat_id == self.DEFAULT_CATEGORY_ID and parent_id:
+                raise ValueError("默认分类必须保持在顶层")
+            if parent_id:
+                if parent_id not in cats:
+                    raise ValueError("父分类不存在")
+                if parent_id == cat_id:
+                    raise ValueError("不能将分类移动到自身之下")
+                if parent_id in self._descendant_ids(cats, cat_id):
+                    raise ValueError("不能将分类移动到自己的子分类之下")
+            cats[cat_id]["parent_id"] = parent_id
+
+        cats[cat_id]["updated_at"] = datetime.now().isoformat()
+        self._save_meta(meta)
+        return {"id": cat_id, **cats[cat_id]}
+
+    def delete_category(self, cat_id: str, move_to: str = None) -> dict:
+        """删除分类及其子孙分类，其下文档迁移到 move_to（默认为默认分类）"""
+        if cat_id == self.DEFAULT_CATEGORY_ID:
+            raise ValueError("默认分类不可删除")
+
+        meta = self._load_meta()
+        cats = meta.get("categories", {})
+        if cat_id not in cats:
+            return None
+
+        target = move_to or self.DEFAULT_CATEGORY_ID
+        removing = [cat_id] + self._descendant_ids(cats, cat_id)
+        if target in removing:
+            raise ValueError("目标分类不能是被删除的分类或其子分类")
+        if target not in cats:
+            raise ValueError("目标分类不存在")
+
+        # 迁移文档（含向量）
+        moved = 0
+        for doc in meta.get("documents", {}).values():
+            src = doc.get("category_id") or self.DEFAULT_CATEGORY_ID
+            if src in removing:
+                self.index_manager.move_document(doc["id"], src, target)
+                doc["category_id"] = target
+                doc["updated_at"] = datetime.now().isoformat()
+                moved += 1
+
+        # 删除分类记录与其空集合
+        for cid in removing:
+            cats.pop(cid, None)
+            self.index_manager.delete_collection(cid)
+
+        self._save_meta(meta)
+        return {
+            "deleted_categories": len(removing),
+            "moved_documents": moved,
+            "move_to": target,
+        }
+
+    def move_documents(self, doc_ids: List[str], category_id: str) -> dict:
+        """批量把文档移动到指定分类（同步迁移向量）"""
+        meta = self._load_meta()
+        cats = meta.get("categories", {})
+        if category_id not in cats:
+            raise ValueError("目标分类不存在")
+
+        moved, skipped = [], []
+        for doc_id in doc_ids:
+            doc = meta.get("documents", {}).get(doc_id)
+            if not doc:
+                skipped.append(doc_id)
+                continue
+            src = doc.get("category_id") or self.DEFAULT_CATEGORY_ID
+            if src == category_id:
+                skipped.append(doc_id)
+                continue
+            self.index_manager.move_document(doc_id, src, category_id)
+            doc["category_id"] = category_id
+            doc["updated_at"] = datetime.now().isoformat()
+            moved.append(doc.get("original_name", doc_id))
+
+        self._save_meta(meta)
+        return {"moved": moved, "moved_count": len(moved), "skipped_count": len(skipped)}
 
     # ===== 文档管理 =====
 
@@ -174,14 +388,21 @@ class DocumentService:
 
     def get_documents(self, page: int = 1, page_size: int = 20,
                       category_id: str = None, file_type: str = None,
-                      is_archived: bool = None, keyword: str = None) -> dict:
+                      is_archived: bool = None, keyword: str = None,
+                      include_children: bool = False) -> dict:
         """获取文档列表（分页 + 筛选）"""
         meta = self._load_meta()
         docs = list(meta.get("documents", {}).values())
 
         # 筛选
         if category_id:
-            docs = [d for d in docs if d.get("category_id") == category_id]
+            wanted = {category_id}
+            if include_children:
+                wanted.update(self._descendant_ids(meta.get("categories", {}), category_id))
+            docs = [
+                d for d in docs
+                if (d.get("category_id") or self.DEFAULT_CATEGORY_ID) in wanted
+            ]
         if file_type:
             docs = [d for d in docs if d.get("file_type") == file_type]
         if is_archived is not None:
@@ -200,11 +421,8 @@ class DocumentService:
         # 补充分类名称
         cats = meta.get("categories", {})
         for d in page_items:
-            cat_id = d.get("category_id", "")
-            if cat_id in cats:
-                d["category_name"] = cats[cat_id].get("name", "")
-            else:
-                d["category_name"] = "未分类"
+            cat_id = d.get("category_id") or self.DEFAULT_CATEGORY_ID
+            d["category_name"] = cats.get(cat_id, {}).get("name", "未分类")
 
         return {
             "items": page_items,
@@ -220,8 +438,8 @@ class DocumentService:
         if not doc:
             return None
         cats = meta.get("categories", {})
-        cat_id = doc.get("category_id", "")
-        doc["category_name"] = cats.get(cat_id, {}).get("name", "") if cat_id in cats else "未分类"
+        cat_id = doc.get("category_id") or self.DEFAULT_CATEGORY_ID
+        doc["category_name"] = cats.get(cat_id, {}).get("name", "未分类")
         return doc
 
     def delete_document(self, doc_id: str) -> bool:
@@ -253,7 +471,14 @@ class DocumentService:
             return None
         doc = meta["documents"][doc_id]
         if "category_id" in updates:
-            doc["category_id"] = updates["category_id"]
+            new_cat = updates["category_id"]
+            if new_cat not in meta.get("categories", {}):
+                raise ValueError("目标分类不存在")
+            old_cat = doc.get("category_id") or self.DEFAULT_CATEGORY_ID
+            if new_cat != old_cat:
+                # 向量必须跟着分类走，否则检索仍会从旧分类命中
+                self.index_manager.move_document(doc_id, old_cat, new_cat)
+            doc["category_id"] = new_cat
         if "tags" in updates:
             doc["tags"] = updates["tags"]
         if "weight" in updates:
