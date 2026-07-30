@@ -18,6 +18,7 @@ const tagType = computed(() => {
     xlsx: 'success',
     txt: 'info',
     md: 'warning',
+    html: '',
   }
   return map[props.type] || 'info'
 })

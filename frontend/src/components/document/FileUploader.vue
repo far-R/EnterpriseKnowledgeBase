@@ -15,7 +15,7 @@
     </div>
     <template #tip>
       <div class="el-upload__tip">
-        支持 PDF / Word / Excel / TXT / Markdown 格式
+        支持 PDF / Word / Excel / TXT / Markdown / HTML 格式
       </div>
     </template>
   </el-upload>
@@ -31,7 +31,7 @@ import { ref } from 'vue'
 import { UploadFilled } from '@element-plus/icons-vue'
 
 const props = defineProps({
-  accept: { type: String, default: '.pdf,.docx,.xlsx,.txt,.md' },
+  accept: { type: String, default: '.pdf,.docx,.xlsx,.txt,.md,.html' },
   multiple: { type: Boolean, default: false },
   uploading: { type: Boolean, default: false },
 })

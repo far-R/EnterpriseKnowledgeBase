@@ -26,6 +26,7 @@
           <el-option label="Excel" value="xlsx" />
           <el-option label="TXT" value="txt" />
           <el-option label="Markdown" value="md" />
+          <el-option label="HTML" value="html" />
         </el-select>
       </el-form-item>
       <el-form-item label="状态">

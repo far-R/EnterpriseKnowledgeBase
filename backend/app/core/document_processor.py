@@ -10,7 +10,7 @@ from llama_index.core import Document as LlamaDocument
 class DocumentProcessor:
     """文档处理器 - 支持多种格式的解析与清洗"""
 
-    SUPPORTED_TYPES = {".pdf", ".docx", ".xlsx", ".txt", ".md"}
+    SUPPORTED_TYPES = {".pdf", ".docx", ".xlsx", ".txt", ".md", ".html"}
 
     @classmethod
     def is_supported(cls, filename: str) -> bool:
@@ -26,6 +26,8 @@ class DocumentProcessor:
             return cls._load_txt(file_path)
         elif ext == ".md":
             return cls._load_txt(file_path)  # Markdown 也用文本方式加载
+        elif ext == ".html":
+            return cls._load_html(file_path)
         elif ext == ".pdf":
             return cls._load_pdf(file_path)
         elif ext == ".docx":
@@ -40,6 +42,30 @@ class DocumentProcessor:
         with open(file_path, "r", encoding="utf-8", errors="replace") as f:
             text = f.read()
         return LlamaDocument(text=text)
+
+    @classmethod
+    def _load_html(cls, file_path: str) -> LlamaDocument:
+        """加载 HTML 文件，提取纯文本内容"""
+        from bs4 import BeautifulSoup
+
+        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
+            html_content = f.read()
+
+        # 使用 BeautifulSoup 解析 HTML
+        soup = BeautifulSoup(html_content, "html.parser")
+
+        # 移除 script 和 style 标签
+        for script in soup(["script", "style"]):
+            script.decompose()
+
+        # 提取文本内容
+        text = soup.get_text(separator="\n", strip=True)
+
+        # 清理多余空行
+        lines = [line.strip() for line in text.split("\n") if line.strip()]
+        cleaned_text = "\n".join(lines)
+
+        return LlamaDocument(text=cleaned_text)
 
     @classmethod
     def _load_pdf(cls, file_path: str) -> LlamaDocument:
