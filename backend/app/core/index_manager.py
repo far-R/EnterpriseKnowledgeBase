@@ -142,20 +142,29 @@ class IndexManager:
         self.delete_collection(category)
         return self.get_or_create_collection(category)
 
-    def clean_orphan_vectors(self):
-        """清理无对应文档的孤立向量（遍历所有 Collection）"""
+    def clean_orphan_vectors(self, valid_doc_ids: set = None):
+        """清理无对应文档的孤立向量（遍历所有 Collection）
+
+        Args:
+            valid_doc_ids: 有效的文档 ID 集合，如果提供则会清理不在此集合中的切片
+        """
         collection_names = self.client.list_collections()
         cleaned = 0
         for col_name in collection_names:
-            col = self.client.get_collection(col_name)
+            col = self.client.get_collection(str(col_name))
             all_data = col.get()
             if not all_data or not all_data.get("ids"):
                 continue
-            # 简单清理：标记 document_id 为空的记录
+
             to_delete = []
             for i, meta in enumerate(all_data.get("metadatas", [])):
+                # 清理 document_id 为空的记录
                 if meta is None or not meta.get("document_id"):
                     to_delete.append(all_data["ids"][i])
+                # 如果提供了有效文档 ID 集合，清理不在集合中的切片
+                elif valid_doc_ids is not None and meta.get("document_id") not in valid_doc_ids:
+                    to_delete.append(all_data["ids"][i])
+
             if to_delete:
                 col.delete(ids=to_delete)
                 cleaned += len(to_delete)
