@@ -15,6 +15,7 @@ from app.core.index_manager import IndexManager
 from llama_index.core import Document as LlamaDocument
 from app.core.llama_index_setup import get_embed_model
 from app.utils.file_utils import FileUtils
+from app.services.settings_service import SettingsService
 
 
 class DocumentService:
@@ -27,9 +28,13 @@ class DocumentService:
         self._ensure_meta()
 
         self.processor = DocumentProcessor()
+        # 切片参数从系统设置读取，保存后立即对新上传文档生效
+        settings_service = SettingsService()
+        chunk_size = settings_service.get_setting("chunking", "chunk_size", settings.chunk_size)
+        chunk_overlap = settings_service.get_setting("chunking", "chunk_overlap", settings.chunk_overlap)
         self.splitter = KnowledgeTextSplitter(
-            chunk_size=settings.chunk_size,
-            chunk_overlap=settings.chunk_overlap,
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
         )
         embed_model = get_embed_model()
         self.index_manager = IndexManager(embed_model)

@@ -34,12 +34,17 @@ async def search(
     category_ids = [category_id] if category_id else None
     retriever = get_retriever()
 
+    # 从配置文件读取 alpha 参数
+    from app.services.settings_service import SettingsService
+    settings_service = SettingsService()
+    alpha = settings_service.get_setting("retrieval", "alpha", 0.6)
+
     if mode == "semantic":
         results = retriever.semantic_search(q, top_k=page_size, category_ids=category_ids)
     elif mode == "keyword":
         results = retriever.keyword_search(q, top_k=page_size, category_ids=category_ids)
     else:
-        results = retriever.hybrid_search(q, top_k=page_size, category_ids=category_ids)
+        results = retriever.hybrid_search(q, top_k=page_size, alpha=alpha, category_ids=category_ids)
 
     items = [r.to_dict() for r in results]
     return {

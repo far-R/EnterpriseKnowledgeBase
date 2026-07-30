@@ -45,9 +45,21 @@ class QueryResult:
 class KnowledgeQueryEngine:
     """知识库问答引擎"""
 
-    def __init__(self, retriever: HybridRetriever, llm_client: LLMClient):
+    def __init__(
+        self,
+        retriever: HybridRetriever,
+        llm_client: LLMClient,
+        retrieval_top_k: int = 5,
+        alpha: float = 0.6,
+        max_history_turns: int = 10,
+        summarize_max_chars: int = 8000,
+    ):
         self.retriever = retriever
         self.llm_client = llm_client
+        self.retrieval_top_k = retrieval_top_k
+        self.alpha = alpha
+        self.max_history_turns = max_history_turns
+        self.summarize_max_chars = summarize_max_chars
 
     def _build_context(self, results: List[SearchResult]) -> str:
         """将检索结果组装为上下文文本"""
@@ -84,7 +96,8 @@ class KnowledgeQueryEngine:
         # 1. 检索相关文档
         results = self.retriever.hybrid_search(
             query=question,
-            top_k=5,
+            top_k=self.retrieval_top_k,
+            alpha=self.alpha,
             category_ids=category_ids,
         )
 
@@ -126,7 +139,8 @@ class KnowledgeQueryEngine:
         # 1. 检索相关文档
         results = self.retriever.hybrid_search(
             query=question,
-            top_k=5,
+            top_k=self.retrieval_top_k,
+            alpha=self.alpha,
             category_ids=category_ids,
         )
 
@@ -145,7 +159,7 @@ class KnowledgeQueryEngine:
 
         # 添加历史对话
         if history:
-            for msg in history[-10:]:  # 最多保留最近10轮
+            for msg in history[-self.max_history_turns:]:  # 最多保留配置的轮数
                 messages.append(msg)
 
         # 添加当前问题
@@ -179,9 +193,9 @@ class KnowledgeQueryEngine:
                 return "未找到指定文档内容"
 
             full_text = "\n\n".join(all_texts)
-            # 截取前 8000 字防止 token 超限
-            if len(full_text) > 8000:
-                full_text = full_text[:8000] + "..."
+            # 截取前配置的字符数防止 token 超限
+            if len(full_text) > self.summarize_max_chars:
+                full_text = full_text[:self.summarize_max_chars] + "..."
 
             messages = [
                 {"role": "system", "content": "你是一个文档总结助手。请对以下文档内容进行简洁的总结，提炼核心要点。"},

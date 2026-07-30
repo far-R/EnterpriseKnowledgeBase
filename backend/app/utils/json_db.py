@@ -45,6 +45,7 @@ class JsonDatabase:
                         "user:view", "user:edit",
                         "log:view",
                         "query:ask", "query:history", "query:all",
+                        "settings:view", "settings:edit",
                     ],
                 },
                 "employee": {

@@ -10,6 +10,7 @@ from app.core.llm_client import LLMClient
 from app.core.retriever import HybridRetriever
 from app.core.query_engine import KnowledgeQueryEngine
 from app.utils.file_utils import FileUtils
+from app.services.settings_service import SettingsService
 
 
 class QueryService:
@@ -20,12 +21,27 @@ class QueryService:
         import chromadb
         chroma_client = chromadb.PersistentClient(path=settings.chroma_persist_dir)
 
+        # 从配置文件读取动态参数
+        self.settings_service = SettingsService()
+        deepseek_model = self.settings_service.get_setting("qa", "deepseek_model", settings.deepseek_model)
+        retrieval_top_k = self.settings_service.get_setting("retrieval", "retrieval_top_k", 5)
+        alpha = self.settings_service.get_setting("retrieval", "alpha", 0.6)
+        max_history_turns = self.settings_service.get_setting("qa", "max_history_turns", 10)
+        summarize_max_chars = self.settings_service.get_setting("qa", "summarize_max_chars", 8000)
+
         self.llm_client = LLMClient(
             api_key=settings.deepseek_api_key,
-            model=settings.deepseek_model,
+            model=deepseek_model,
         )
         self.retriever = HybridRetriever(embed_model, chroma_client)
-        self.engine = KnowledgeQueryEngine(self.retriever, self.llm_client)
+        self.engine = KnowledgeQueryEngine(
+            self.retriever,
+            self.llm_client,
+            retrieval_top_k=retrieval_top_k,
+            alpha=alpha,
+            max_history_turns=max_history_turns,
+            summarize_max_chars=summarize_max_chars,
+        )
         self.file_utils = FileUtils()
 
     async def ask(self, question: str, user_id: str = "",
