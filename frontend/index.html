@@ -3,7 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>企业私有知识库系统</title>
+  <meta name="theme-color" content="#f2f2f7" />
+  <meta name="description" content="知源 · 企业知识中枢，基于 RAG 的私有知识库智能问答与检索系统" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>知源 · 企业知识中枢</title>
+  <style>
+    /* 首屏骨架：避免 JS 加载完成前白屏 */
+    html, body { margin: 0; background: #f2f2f7; }
+    #app:empty::after {
+      content: '';
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 26px;
+      height: 26px;
+      margin: -13px 0 0 -13px;
+      border: 2.5px solid rgba(0, 122, 255, 0.2);
+      border-top-color: #007aff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
 <body>
   <div id="app"></div>

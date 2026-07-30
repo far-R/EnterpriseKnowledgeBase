@@ -1,109 +1,440 @@
-/* 智能问答对话样式 */
-.chat-container {
+/* ==========================================================================
+   对话层：iMessage 风格气泡
+   ========================================================================== */
+
+.chat-shell {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--navbar-height) - 80px);
-  max-width: 900px;
+  height: calc(100vh - var(--navbar-h) - var(--content-pad) * 2);
+  max-width: 860px;
   margin: 0 auto;
+  background: var(--bg-elevated);
+  border-radius: var(--r-2xl);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+
+.chat-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  flex-shrink: 0;
+  background: var(--bg-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
+  backdrop-filter: var(--blur-bar);
+  border-bottom: 1px solid var(--separator);
+}
+
+.chat-topbar .chat-title {
+  font-size: var(--fs-title3);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-snug);
+}
+
+.chat-topbar .chat-sub {
+  font-size: var(--fs-footnote);
+  color: var(--label-secondary);
 }
 
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scroll-behavior: smooth;
 }
 
+/* ---------- 消息行 ---------- */
 .chat-message {
   display: flex;
-  margin-bottom: 20px;
-  gap: 12px;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 12px;
+  animation: bubble-in var(--dur-base) var(--ease-ios);
 }
 
 .chat-message.user {
   flex-direction: row-reverse;
 }
 
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .chat-avatar {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 14px;
   flex-shrink: 0;
+  color: #fff;
 }
 
 .chat-avatar.user {
-  background: #409eff;
-  color: #fff;
+  background: linear-gradient(135deg, var(--ios-blue-light), var(--ios-blue));
 }
 
 .chat-avatar.assistant {
-  background: #67c23a;
-  color: #fff;
+  background: linear-gradient(135deg, var(--ios-teal), var(--ios-indigo));
 }
 
+/* ---------- 气泡：20px 圆角 + 尾部收窄，模拟 iMessage ---------- */
 .chat-bubble {
-  max-width: 75%;
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.6;
+  position: relative;
+  max-width: 74%;
+  padding: 10px 15px;
+  border-radius: var(--r-2xl);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  word-break: break-word;
 }
 
 .chat-message.user .chat-bubble {
-  background: #409eff;
+  background: linear-gradient(180deg, #2b93ff, var(--ios-blue));
   color: #fff;
-  border-bottom-right-radius: 4px;
+  border-bottom-right-radius: var(--r-xs);
+  box-shadow: 0 1px 3px rgba(0, 122, 255, 0.24);
 }
 
 .chat-message.assistant .chat-bubble {
-  background: #f0f2f5;
-  color: var(--text-primary);
-  border-bottom-left-radius: 4px;
+  background: #e9e9eb;
+  color: var(--label-primary);
+  border-bottom-left-radius: var(--r-xs);
 }
 
-.chat-input-area {
-  padding: 16px;
-  background: #fff;
-  border-top: 1px solid var(--border-color);
-  border-radius: 0 0 8px 8px;
+/* 气泡内 Markdown 排版 */
+.chat-bubble p {
+  margin: 0 0 8px;
 }
-
-/* 溯源卡片 */
-.source-card {
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 12px;
-  margin-top: 8px;
-  background: #fafafa;
-  cursor: pointer;
-  transition: box-shadow 0.2s;
+.chat-bubble p:last-child {
+  margin-bottom: 0;
 }
-
-.source-card:hover {
-  box-shadow: var(--shadow-md);
+.chat-bubble ul,
+.chat-bubble ol {
+  margin: 6px 0;
+  padding-left: 20px;
 }
-
-.source-card .source-title {
+.chat-bubble li {
+  margin-bottom: 3px;
+}
+.chat-bubble h1,
+.chat-bubble h2,
+.chat-bubble h3,
+.chat-bubble h4 {
+  font-size: var(--fs-title3);
+  margin: 10px 0 6px;
+  color: inherit;
+}
+.chat-bubble h1:first-child,
+.chat-bubble h2:first-child,
+.chat-bubble h3:first-child {
+  margin-top: 0;
+}
+.chat-bubble code {
+  font-family: var(--font-mono);
   font-size: 13px;
-  font-weight: 600;
-  color: var(--primary-color);
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+  background: rgba(120, 120, 128, 0.16);
+}
+.chat-message.user .chat-bubble code {
+  background: rgba(255, 255, 255, 0.22);
+}
+.chat-bubble pre {
+  background: rgba(120, 120, 128, 0.14);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.chat-message.user .chat-bubble pre {
+  background: rgba(0, 0, 0, 0.18);
+}
+.chat-bubble pre code {
+  background: transparent;
+  padding: 0;
+}
+.chat-bubble blockquote {
+  margin: 8px 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--label-quaternary);
+  color: var(--label-secondary);
+}
+.chat-message.user .chat-bubble blockquote {
+  border-left-color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.85);
+}
+.chat-bubble table {
+  border-collapse: collapse;
+  font-size: var(--fs-subhead);
+  margin: 8px 0;
+}
+.chat-bubble th,
+.chat-bubble td {
+  border: 1px solid var(--separator);
+  padding: 5px 8px;
+}
+.chat-message.user .chat-bubble a {
+  color: #fff;
+  text-decoration: underline;
+}
+
+/* ---------- 打字指示器：三点呼吸 ---------- */
+.typing-dots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 2px;
+}
+
+.typing-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label-tertiary);
+  animation: typing-breathe 1.4s var(--ease-out-ios) infinite;
+}
+
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes typing-breathe {
+  0%,
+  60%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.4;
+  }
+  30% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+/* ---------- 空状态 ---------- */
+.chat-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.chat-empty .empty-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--r-xl);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 30px;
+  color: #fff;
+  background: linear-gradient(135deg, var(--ios-teal), var(--ios-indigo));
+  box-shadow: var(--shadow-raised);
   margin-bottom: 4px;
 }
 
+.chat-empty .empty-title {
+  font-size: var(--fs-title2);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--tracking-snug);
+}
+
+.chat-empty .empty-desc {
+  font-size: var(--fs-callout);
+  color: var(--label-secondary);
+  max-width: 320px;
+}
+
+/* ---------- 输入区：胶囊输入 + 圆形发送按钮 ---------- */
+.chat-input-area {
+  flex-shrink: 0;
+  padding: 12px 16px 14px;
+  background: var(--bg-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
+  backdrop-filter: var(--blur-bar);
+  border-top: 1px solid var(--separator);
+}
+
+.chat-input-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.chat-input-row .chat-field {
+  flex: 1;
+}
+
+/* 胶囊化 textarea */
+.chat-field .el-textarea__inner {
+  border-radius: var(--r-2xl);
+  padding: 10px 16px;
+  background: var(--fill-quaternary);
+  font-size: var(--fs-body);
+  min-height: 42px;
+}
+
+.chat-send-btn {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--ios-blue);
+  color: #fff;
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-accent);
+  transition: transform var(--dur-fast) var(--ease-out-ios),
+    background-color var(--dur-fast) var(--ease-out-ios),
+    opacity var(--dur-fast) var(--ease-out-ios);
+}
+
+.chat-send-btn:hover:not(:disabled) {
+  background: var(--ios-blue-light);
+}
+
+.chat-send-btn:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.chat-send-btn:disabled {
+  background: var(--fill-primary);
+  color: var(--label-tertiary);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.chat-input-hint {
+  margin-top: 8px;
+  font-size: var(--fs-caption);
+  color: var(--label-tertiary);
+  text-align: center;
+}
+
+/* ==========================================================================
+   溯源卡片 —— inset list 风格
+   ========================================================================== */
+
+.source-card {
+  border: none;
+  border-radius: var(--r-lg);
+  padding: 12px 14px;
+  background: var(--fill-quaternary);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out-ios),
+    transform var(--dur-fast) var(--ease-out-ios);
+}
+
+.source-card:hover {
+  background: var(--fill-tertiary);
+}
+
+.source-card:active {
+  transform: scale(0.99);
+}
+
+.source-card .source-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.source-card .source-title {
+  font-size: var(--fs-subhead);
+  font-weight: var(--fw-semibold);
+  color: var(--ios-blue);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .source-card .source-text {
-  font-size: 12px;
-  color: var(--text-secondary);
+  font-size: var(--fs-footnote);
+  line-height: 1.5;
+  color: var(--label-secondary);
   display: -webkit-box;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
 .source-card .source-score {
-  font-size: 11px;
-  color: var(--text-secondary);
-  margin-top: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--ios-green);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   相似问题 —— 胶囊 chips
+   ========================================================================== */
+
+.similar-questions {
+  margin-top: 14px;
+}
+
+.similar-questions .sq-label {
+  font-size: var(--fs-footnote);
+  font-weight: var(--fw-semibold);
+  color: var(--label-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.similar-questions .sq-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sq-chip {
+  border: none;
+  border-radius: var(--r-pill);
+  padding: 7px 14px;
+  background: var(--ios-blue-tint);
+  color: var(--ios-blue);
+  font-family: var(--font-sans);
+  font-size: var(--fs-subhead);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out-ios),
+    transform var(--dur-fast) var(--ease-out-ios);
+}
+
+.sq-chip:hover {
+  background: rgba(0, 122, 255, 0.2);
+}
+
+.sq-chip:active {
+  transform: scale(0.95);
 }

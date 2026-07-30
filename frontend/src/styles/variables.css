@@ -1,17 +1,31 @@
+/* ==========================================================================
+   兼容映射层
+   老变量名全部重定向到 tokens.css 的新令牌，
+   使各视图/组件中已有的 var(--text-secondary) 等引用无需改动即可换肤。
+   新代码请直接使用 tokens.css 中的语义令牌。
+   ========================================================================== */
+
 :root {
-  --primary-color: #409eff;
-  --sidebar-width: 220px;
-  --sidebar-collapsed-width: 64px;
-  --navbar-height: 56px;
-  --bg-color: #f5f7fa;
-  --sidebar-bg: #1d1e1f;
-  --sidebar-text: #bfcbd9;
+  --primary-color: var(--ios-blue);
+
+  --sidebar-width: var(--sidebar-w);
+  --sidebar-collapsed-width: var(--sidebar-collapsed-w);
+  --navbar-height: var(--navbar-h);
+
+  --bg-color: var(--bg-grouped);
+
+  /* 侧栏由深色改浅色毛玻璃 */
+  --sidebar-bg: var(--bg-sidebar);
+  --sidebar-text: var(--label-primary);
   --sidebar-active-text: #ffffff;
-  --sidebar-active-bg: #409eff;
-  --border-color: #e4e7ed;
-  --text-primary: #303133;
-  --text-regular: #606266;
-  --text-secondary: #909399;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.08);
+  --sidebar-active-bg: var(--ios-blue);
+
+  --border-color: var(--separator);
+
+  --text-primary: var(--label-primary);
+  --text-regular: #3c3c43;
+  --text-secondary: var(--label-secondary);
+
+  --shadow-sm: var(--shadow-xs);
+  --shadow-md: var(--shadow-card);
 }

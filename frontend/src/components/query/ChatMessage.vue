@@ -1,12 +1,12 @@
 <template>
   <div class="chat-message" :class="role">
     <div class="chat-avatar" :class="role">
-      <el-icon v-if="role === 'assistant'"><Promotion /></el-icon>
-      <el-icon v-else><User /></el-icon>
+      <el-icon v-if="role === 'assistant'" :size="15"><MagicStick /></el-icon>
+      <el-icon v-else :size="15"><User /></el-icon>
     </div>
     <div class="chat-bubble" :class="role">
-      <div v-if="role === 'assistant' && loading" class="loading-dots">
-        <span>.</span><span>.</span><span>.</span>
+      <div v-if="role === 'assistant' && loading" class="typing-dots">
+        <i></i><i></i><i></i>
       </div>
       <div v-else v-html="renderedContent"></div>
     </div>
@@ -16,7 +16,7 @@
 <script setup>
 import { computed } from 'vue'
 import MarkdownIt from 'markdown-it'
-import { Promotion } from '@element-plus/icons-vue'
+import { MagicStick, User } from '@element-plus/icons-vue'
 
 const props = defineProps({
   content: { type: String, default: '' },
@@ -24,25 +24,10 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
 })
 
-const md = new MarkdownIt({ html: false })
+const md = new MarkdownIt({ html: false, linkify: true, breaks: true })
 
 const renderedContent = computed(() => {
   if (!props.content) return ''
   return md.render(props.content)
 })
 </script>
-
-<style scoped>
-.loading-dots span {
-  animation: blink 1.4s infinite both;
-  font-size: 24px;
-  line-height: 1;
-}
-.loading-dots span:nth-child(2) { animation-delay: 0.2s; }
-.loading-dots span:nth-child(3) { animation-delay: 0.4s; }
-@keyframes blink {
-  0% { opacity: 0.2; }
-  20% { opacity: 1; }
-  100% { opacity: 0.2; }
-}
-</style>

@@ -1,0 +1,190 @@
+/* ==========================================================================
+   基础层：reset、排版阶梯、滚动条、通用工具类
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  letter-spacing: var(--tracking-normal);
+  color: var(--label-primary);
+  background-color: var(--bg-grouped);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+#app {
+  height: 100%;
+}
+
+/* ---------- 标题阶梯：大字号配负字距，是 iOS 观感的核心 ---------- */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+  color: var(--label-primary);
+  letter-spacing: var(--tracking-snug);
+}
+
+h1 {
+  font-size: var(--fs-large-title);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-tight);
+}
+h2 {
+  font-size: var(--fs-title1);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--tracking-tight);
+}
+h3 {
+  font-size: var(--fs-title2);
+}
+h4 {
+  font-size: var(--fs-title3);
+}
+
+p {
+  margin: 0 0 12px;
+}
+
+a {
+  color: var(--ios-blue);
+  text-decoration: none;
+  transition: opacity var(--dur-fast) var(--ease-out-ios);
+}
+a:hover {
+  opacity: 0.7;
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* ---------- 细滚动条（iOS/macOS overlay 风格）---------- */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(60, 60, 67, 0.2);
+  border-radius: var(--r-pill);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(60, 60, 67, 0.35);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(60, 60, 67, 0.2) transparent;
+}
+
+::selection {
+  background: var(--ios-blue-tint);
+  color: var(--label-primary);
+}
+
+/* ---------- 焦点可见性（键盘导航可访问性）---------- */
+:focus-visible {
+  outline: 2px solid var(--ios-blue);
+  outline-offset: 2px;
+}
+
+/* ---------- 通用工具类 ---------- */
+
+/* 发丝分隔线：物理 0.5px，靠 transform 缩放实现 */
+.hairline-b {
+  position: relative;
+}
+.hairline-b::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--separator);
+  transform: scaleY(0.5);
+  transform-origin: bottom;
+  pointer-events: none;
+}
+
+/* 毛玻璃材质 */
+.material-bar {
+  background: var(--bg-bar);
+  -webkit-backdrop-filter: var(--blur-bar);
+  backdrop-filter: var(--blur-bar);
+}
+
+/* 分组区块标题（iOS 设置页那种小写灰字） */
+.group-label {
+  padding: 0 16px 6px;
+  font-size: var(--fs-footnote);
+  font-weight: var(--fw-semibold);
+  color: var(--label-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* 按压反馈：iOS 触感缩放 */
+.pressable {
+  transition: transform var(--dur-fast) var(--ease-out-ios),
+    opacity var(--dur-fast) var(--ease-out-ios);
+}
+.pressable:active {
+  transform: scale(0.96);
+  opacity: 0.85;
+}
+
+/* 路由转场动画 */
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity var(--dur-base) var(--ease-ios),
+    transform var(--dur-base) var(--ease-ios);
+}
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

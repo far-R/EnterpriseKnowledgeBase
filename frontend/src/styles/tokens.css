@@ -1,0 +1,119 @@
+/* ==========================================================================
+   iOS 设计令牌 —— 全站视觉的唯一来源
+   命名遵循 Apple HIG：系统色 / 背景层级 / 填充 / 分隔线 / 材质
+   ========================================================================== */
+
+:root {
+  /* ---------- 系统色（iOS 17 Light）---------- */
+  --ios-blue: #007aff;
+  --ios-blue-dark: #0062cc;
+  --ios-blue-light: #4da2ff;
+  --ios-green: #34c759;
+  --ios-red: #ff3b30;
+  --ios-orange: #ff9500;
+  --ios-yellow: #ffcc00;
+  --ios-purple: #af52de;
+  --ios-pink: #ff2d55;
+  --ios-teal: #5ac8fa;
+  --ios-indigo: #5856d6;
+  --ios-gray: #8e8e93;
+
+  /* 系统色的淡色底（tinted 按钮 / 图标 tile 背景）*/
+  --ios-blue-tint: rgba(0, 122, 255, 0.12);
+  --ios-green-tint: rgba(52, 199, 89, 0.12);
+  --ios-red-tint: rgba(255, 59, 48, 0.12);
+  --ios-orange-tint: rgba(255, 149, 0, 0.12);
+  --ios-purple-tint: rgba(175, 82, 222, 0.12);
+  --ios-teal-tint: rgba(90, 200, 250, 0.14);
+  --ios-indigo-tint: rgba(88, 86, 214, 0.12);
+
+  /* ---------- 背景层级 ---------- */
+  --bg-grouped: #f2f2f7;          /* 分组页面底色 */
+  --bg-grouped-secondary: #ffffff; /* 分组内卡片 */
+  --bg-elevated: #ffffff;          /* 抬升面（卡片 / 弹窗）*/
+  --bg-base: #ffffff;
+  --bg-sidebar: rgba(249, 249, 251, 0.72); /* 侧栏毛玻璃底 */
+  --bg-bar: rgba(255, 255, 255, 0.72);     /* 顶栏毛玻璃底 */
+
+  /* ---------- 填充色（控件底，半透明以适配任意背景）---------- */
+  --fill-primary: rgba(120, 120, 128, 0.2);
+  --fill-secondary: rgba(120, 120, 128, 0.16);
+  --fill-tertiary: rgba(118, 118, 128, 0.12);
+  --fill-quaternary: rgba(116, 116, 128, 0.08);
+
+  /* ---------- 文本层级 ---------- */
+  --label-primary: #1c1c1e;
+  --label-secondary: rgba(60, 60, 67, 0.6);
+  --label-tertiary: rgba(60, 60, 67, 0.3);
+  --label-quaternary: rgba(60, 60, 67, 0.18);
+  --label-on-accent: #ffffff;
+
+  /* ---------- 分隔线（0.5px 发丝）---------- */
+  --separator: rgba(60, 60, 67, 0.12);
+  --separator-opaque: #d1d1d6;
+
+  /* ---------- 圆角阶梯 ---------- */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-2xl: 22px;
+  --r-3xl: 28px;
+  --r-pill: 999px;
+
+  /* ---------- 材质（毛玻璃）---------- */
+  --blur-bar: saturate(180%) blur(20px);
+  --blur-thick: saturate(180%) blur(30px);
+  --blur-thin: saturate(150%) blur(12px);
+
+  /* ---------- 阴影（柔和多层，模拟 iOS 悬浮）---------- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.04);
+  --shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.07);
+  --shadow-sheet: 0 8px 40px rgba(0, 0, 0, 0.12), 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-accent: 0 4px 14px rgba(0, 122, 255, 0.3);
+
+  /* ---------- 缓动与时长（iOS 标准弹性曲线）---------- */
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-out-ios: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 0.15s;
+  --dur-base: 0.25s;
+  --dur-slow: 0.4s;
+
+  /* ---------- 字体 ---------- */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue',
+    Helvetica, Arial, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* 字号阶梯（管理后台密度折中版）*/
+  --fs-large-title: 30px;
+  --fs-title1: 24px;
+  --fs-title2: 20px;
+  --fs-title3: 17px;
+  --fs-body: 15px;
+  --fs-callout: 14px;
+  --fs-subhead: 13px;
+  --fs-footnote: 12px;
+  --fs-caption: 11px;
+
+  /* 字重 */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+
+  /* 负字距（大字号必备，iOS 观感关键）*/
+  --tracking-tight: -0.5px;
+  --tracking-snug: -0.3px;
+  --tracking-normal: -0.1px;
+
+  /* ---------- 布局尺寸 ---------- */
+  --sidebar-w: 244px;
+  --sidebar-collapsed-w: 72px;
+  --navbar-h: 52px;
+  --content-pad: 24px;
+  --content-max: 1280px;
+}

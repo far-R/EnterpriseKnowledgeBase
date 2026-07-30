@@ -1,60 +1,61 @@
 <template>
-  <div class="page-container">
+  <div>
     <div class="page-header">
-      <h2>检索中心</h2>
+      <div>
+        <h1 class="page-title">检索中心</h1>
+        <p class="page-subtitle">在知识库中定位原文片段</p>
+      </div>
     </div>
 
-    <el-form :inline="true" @submit.prevent="handleSearch">
-      <el-form-item style="flex: 1">
+    <!-- 搜索栏 -->
+    <section class="inset-group search-panel">
+      <div class="search-row">
         <el-input
           v-model="query"
-          placeholder="输入关键词或自然语言描述..."
+          placeholder="输入关键词或自然语言描述…"
           size="large"
           clearable
           :prefix-icon="SearchIcon"
+          @keyup.enter="handleSearch"
         />
-      </el-form-item>
-      <el-form-item>
-        <el-select v-model="mode" style="width: 140px">
-          <el-option label="混合检索" value="hybrid" />
-          <el-option label="语义检索" value="semantic" />
-          <el-option label="关键词检索" value="keyword" />
-        </el-select>
-      </el-form-item>
-      <el-form-item>
-        <el-button type="primary" size="large" @click="handleSearch" :icon="SearchIcon">检索</el-button>
-      </el-form-item>
-    </el-form>
+        <el-button type="primary" size="large" :loading="searching" @click="handleSearch">
+          检索
+        </el-button>
+      </div>
+      <!-- 检索模式：iOS 分段控件 -->
+      <el-radio-group v-model="mode" class="mode-seg">
+        <el-radio-button value="hybrid">混合检索</el-radio-button>
+        <el-radio-button value="semantic">语义检索</el-radio-button>
+        <el-radio-button value="keyword">关键词检索</el-radio-button>
+      </el-radio-group>
+    </section>
 
-    <div v-if="total > 0" style="margin-bottom: 12px; color: var(--text-secondary)">
-      共找到 {{ total }} 条结果
+    <!-- 结果区 -->
+    <div v-if="total > 0" class="result-count">共找到 {{ total }} 条结果</div>
+
+    <div v-if="results.length > 0" class="result-list" v-loading="searching">
+      <article v-for="(row, i) in results" :key="i" class="result-card">
+        <div class="result-head">
+          <el-icon :size="15" color="var(--ios-blue)"><Document /></el-icon>
+          <span class="result-name">{{ row.document_name || '未知文档' }}</span>
+          <el-tag v-if="row.category" type="info" size="small">{{ row.category }}</el-tag>
+          <span class="result-score" :style="{ color: scoreColor(row.score) }">
+            {{ (row.score * 100).toFixed(0) }}%
+          </span>
+        </div>
+        <p class="result-text">{{ row.chunk_text }}</p>
+      </article>
     </div>
 
-    <el-table v-if="results.length > 0" :data="results" stripe v-loading="searching">
-      <el-table-column label="相关度" width="80" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.score > 0.8 ? 'success' : row.score > 0.5 ? 'warning' : 'info'" size="small">
-            {{ (row.score * 100).toFixed(0) }}%
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="document_name" label="文档名" min-width="200" />
-      <el-table-column label="内容片段" min-width="400">
-        <template #default="{ row }">
-          <div style="font-size: 13px; color: var(--text-regular); line-height: 1.5">
-            {{ row.chunk_text?.length > 200 ? row.chunk_text.slice(0, 200) + '...' : row.chunk_text }}
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="category" label="分类" width="100" />
-    </el-table>
-    <el-empty v-else-if="searched && !searching" description="未找到相关内容" />
+    <section v-else-if="searched && !searching" class="inset-group">
+      <el-empty description="未找到相关内容" />
+    </section>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
-import { Search as SearchIcon } from '@element-plus/icons-vue'
+import { Search as SearchIcon, Document } from '@element-plus/icons-vue'
 import request from '@/api/request'
 
 const query = ref('')
@@ -63,6 +64,12 @@ const results = ref([])
 const total = ref(0)
 const searching = ref(false)
 const searched = ref(false)
+
+function scoreColor(score) {
+  if (score > 0.8) return 'var(--ios-green)'
+  if (score > 0.5) return 'var(--ios-orange)'
+  return 'var(--label-tertiary)'
+}
 
 async function handleSearch() {
   if (!query.value.trim()) return
@@ -83,3 +90,81 @@ async function handleSearch() {
   }
 }
 </script>
+
+<style scoped>
+.search-panel {
+  padding: 18px 20px;
+}
+
+.search-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.search-row :deep(.el-input) {
+  flex: 1;
+}
+
+.result-count {
+  margin: 18px 2px 10px;
+  font-size: var(--fs-subhead);
+  color: var(--label-secondary);
+}
+
+.result-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.result-card {
+  background: var(--bg-elevated);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-card);
+  padding: 14px 18px;
+  transition: transform var(--dur-fast) var(--ease-out-ios),
+    box-shadow var(--dur-fast) var(--ease-out-ios);
+}
+
+.result-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-raised);
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.result-name {
+  font-size: var(--fs-callout);
+  font-weight: var(--fw-semibold);
+  color: var(--label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-score {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: var(--fs-subhead);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.result-text {
+  margin: 0;
+  font-size: var(--fs-subhead);
+  line-height: 1.6;
+  color: var(--label-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+</style>
