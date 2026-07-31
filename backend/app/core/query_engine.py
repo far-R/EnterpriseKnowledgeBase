@@ -1,12 +1,13 @@
-"""问答引擎 - RAG 检索增强生成"""
+"""问答引擎 - RAG 检索增强生成（LangChain LLM 调用层）"""
 
 from typing import List, Optional
-from datetime import datetime
 
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
+from app.config import settings
 from app.core.retriever import HybridRetriever, SearchResult
-from app.core.llm_client import LLMClient
+from app.core.llm_client import LLMClient, to_lc_messages
 
-# 系统 Prompt 模板
 SYSTEM_PROMPT = """你是一个企业知识库智能助手。
 请根据提供的文档片段内容回答用户的问题。
 
@@ -21,17 +22,46 @@ SYSTEM_PROMPT = """你是一个企业知识库智能助手。
 {context_str}
 """
 
-USER_PROMPT = """用户问题：{query_str}"""
+NO_CONTEXT_SYSTEM_PROMPT = """你是一个企业知识库智能助手。请回答用户的问题。如果不知道，请如实告知。"""
+
+SUMMARIZE_SYSTEM_PROMPT = """你是一个文档总结助手。请对以下文档内容进行简洁的总结，提炼核心要点。"""
+
+# 检索到的文档内容作为「变量值」传入，不会被再次当成模板解析，
+# 所以原文里出现 { } 也不会引发格式化错误。
+ASK_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", SYSTEM_PROMPT),
+    ("human", "用户问题：{query_str}"),
+])
+
+CHAT_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", SYSTEM_PROMPT),
+    MessagesPlaceholder("history"),
+    ("human", "{query_str}"),
+])
+
+CHAT_NO_CONTEXT_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", NO_CONTEXT_SYSTEM_PROMPT),
+    MessagesPlaceholder("history"),
+    ("human", "{query_str}"),
+])
+
+SUMMARIZE_PROMPT = ChatPromptTemplate.from_messages([
+    ("system", SUMMARIZE_SYSTEM_PROMPT),
+    ("human", "请总结以下文档内容：\n{full_text}"),
+])
 
 
 class QueryResult:
     """问答结果"""
     def __init__(self, answer: str, sources: List[dict],
-                 similar_questions: List[str] = None, session_id: str = ""):
+                 similar_questions: List[str] = None, session_id: str = "",
+                 routing: Optional[dict] = None):
         self.answer = answer
         self.sources = sources
         self.similar_questions = similar_questions or []
         self.session_id = session_id
+        # 自动模式下回传 Router 的决策，便于前端展示「检索了哪些知识库」
+        self.routing = routing
 
     def to_dict(self) -> dict:
         return {
@@ -39,6 +69,7 @@ class QueryResult:
             "sources": self.sources,
             "similar_questions": self.similar_questions,
             "session_id": self.session_id,
+            "routing": self.routing,
         }
 
 
@@ -91,9 +122,12 @@ class KnowledgeQueryEngine:
         question: str,
         user_id: str = "",
         category_ids: Optional[List[str]] = None,
+        routing: Optional[dict] = None,
     ) -> QueryResult:
-        """单轮问答"""
-        # 1. 检索相关文档
+        """单轮问答
+
+        category_ids 需由调用方预先展开为「自身 + 全部子孙」并过完权限。
+        """
         results = self.retriever.hybrid_search(
             query=question,
             top_k=self.retrieval_top_k,
@@ -106,27 +140,24 @@ class KnowledgeQueryEngine:
                 answer="当前知识库中没有找到相关信息，请尝试更换关键词或上传相关文档。",
                 sources=[],
                 similar_questions=[],
+                routing=routing,
             )
 
-        # 2. 组装上下文和 Prompt
-        context = self._build_context(results)
-        system_prompt = SYSTEM_PROMPT.format(context_str=context)
-        user_prompt = USER_PROMPT.format(query_str=question)
+        messages = ASK_PROMPT.format_messages(
+            context_str=self._build_context(results),
+            query_str=question,
+        )
 
-        messages = [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ]
-
-        # 3. 调用 DeepSeek API
         try:
-            answer = await self.llm_client.call_with_retry(messages)
+            answer = await self.llm_client.call(messages)
         except RuntimeError as e:
             answer = f"抱歉，AI 服务暂时不可用：{str(e)}"
 
-        # 4. 组装结果
-        sources = self._build_sources(results)
-        return QueryResult(answer=answer, sources=sources)
+        return QueryResult(
+            answer=answer,
+            sources=self._build_sources(results),
+            routing=routing,
+        )
 
     async def chat(
         self,
@@ -134,9 +165,9 @@ class KnowledgeQueryEngine:
         history: Optional[List[dict]] = None,
         user_id: str = "",
         category_ids: Optional[List[str]] = None,
+        routing: Optional[dict] = None,
     ) -> QueryResult:
         """多轮对话"""
-        # 1. 检索相关文档
         results = self.retriever.hybrid_search(
             query=question,
             top_k=self.retrieval_top_k,
@@ -144,41 +175,38 @@ class KnowledgeQueryEngine:
             category_ids=category_ids,
         )
 
-        # 2. 组装消息
-        messages = []
+        # 前端传来的 history 是 dict 列表，转成 LangChain 消息后交给 MessagesPlaceholder
+        lc_history = to_lc_messages((history or [])[-self.max_history_turns:])
 
         if results:
-            context = self._build_context(results)
-            system_prompt = SYSTEM_PROMPT.format(context_str=context)
-            messages.append({"role": "system", "content": system_prompt})
+            messages = CHAT_PROMPT.format_messages(
+                context_str=self._build_context(results),
+                history=lc_history,
+                query_str=question,
+            )
         else:
-            messages.append({
-                "role": "system",
-                "content": "你是一个企业知识库智能助手。请回答用户的问题。如果不知道，请如实告知。",
-            })
+            messages = CHAT_NO_CONTEXT_PROMPT.format_messages(
+                history=lc_history,
+                query_str=question,
+            )
 
-        # 添加历史对话
-        if history:
-            for msg in history[-self.max_history_turns:]:  # 最多保留配置的轮数
-                messages.append(msg)
-
-        # 添加当前问题
-        messages.append({"role": "user", "content": question})
-
-        # 3. 调用 DeepSeek API
         try:
-            answer = await self.llm_client.call_with_retry(messages)
+            answer = await self.llm_client.call(messages)
         except RuntimeError as e:
             answer = f"抱歉，AI 服务暂时不可用：{str(e)}"
 
-        sources = self._build_sources(results)
-        return QueryResult(answer=answer, sources=sources)
+        return QueryResult(
+            answer=answer,
+            sources=self._build_sources(results),
+            routing=routing,
+        )
 
     async def summarize(self, document_ids: List[str], category: str = "default") -> str:
         """文档内容总结"""
-        # 从索引中获取指定文档的所有切片
         from chromadb import PersistentClient
-        client = PersistentClient(path="data/chroma_db")
+
+        # 走配置里的持久化目录，避免依赖进程当前工作目录
+        client = PersistentClient(path=settings.chroma_persist_dir)
         collection_name = f"kb_{category}"
 
         try:
@@ -197,10 +225,7 @@ class KnowledgeQueryEngine:
             if len(full_text) > self.summarize_max_chars:
                 full_text = full_text[:self.summarize_max_chars] + "..."
 
-            messages = [
-                {"role": "system", "content": "你是一个文档总结助手。请对以下文档内容进行简洁的总结，提炼核心要点。"},
-                {"role": "user", "content": f"请总结以下文档内容：\n{full_text}"},
-            ]
-            return await self.llm_client.call_with_retry(messages)
+            messages = SUMMARIZE_PROMPT.format_messages(full_text=full_text)
+            return await self.llm_client.call(messages)
         except ValueError:
             return "该分类下暂无索引数据"

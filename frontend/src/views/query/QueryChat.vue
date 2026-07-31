@@ -40,6 +40,12 @@
       />
       <ChatMessage v-if="loading" role="assistant" :loading="true" />
 
+      <!-- 自动模式下展示 Router 的选库结果 -->
+      <div v-if="!loading && routingTip" class="routing-tip">
+        <el-icon :size="13"><Guide /></el-icon>
+        <span>{{ routingTip }}</span>
+      </div>
+
       <!-- 溯源与相关问题跟随在对话流末尾 -->
       <div v-if="!loading && sources.length > 0" class="chat-extra">
         <el-collapse v-model="sourceCollapseActive">
@@ -66,6 +72,38 @@
 
     <!-- 输入区 -->
     <div class="chat-input-area">
+      <div class="kb-scope-row">
+        <el-icon :size="14" class="kb-scope-icon"><Collection /></el-icon>
+        <span class="kb-scope-label">检索范围</span>
+        <el-radio-group v-model="kbMode" size="small" :disabled="loading">
+          <el-radio-button value="all">全部</el-radio-button>
+          <el-radio-button value="auto">自动</el-radio-button>
+          <el-radio-button value="manual">指定</el-radio-button>
+        </el-radio-group>
+
+        <el-tree-select
+          v-if="kbMode === 'manual'"
+          v-model="selectedCategories"
+          :data="categoryTree"
+          :props="treeProps"
+          node-key="id"
+          multiple
+          show-checkbox
+          check-strictly
+          collapse-tags
+          collapse-tags-tooltip
+          :max-collapse-tags="2"
+          clearable
+          size="small"
+          placeholder="选择知识库（选父分类含全部子分类）"
+          class="kb-scope-select"
+          :disabled="loading"
+        />
+        <span v-else-if="kbMode === 'auto'" class="kb-scope-hint">
+          由 AI 分析问题后自动选择知识库
+        </span>
+      </div>
+
       <div class="chat-input-row">
         <el-input
           v-model="question"
@@ -92,7 +130,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
   Refresh,
@@ -100,8 +138,11 @@ import {
   Files,
   Loading,
   ArrowUpBold,
+  Collection,
+  Guide,
 } from '@element-plus/icons-vue'
 import { chatConversation } from '@/api/query'
+import { getCategories } from '@/api/document'
 import { useQueryStore } from '@/stores/query'
 import ChatMessage from '@/components/query/ChatMessage.vue'
 import SourceCard from '@/components/query/SourceCard.vue'
@@ -116,6 +157,30 @@ const loading = ref(false)
 const messagesRef = ref(null)
 const sourceCollapseActive = ref([]) // 默认折叠（空数组表示所有项都折叠）
 
+// 检索范围：all=全部 / auto=Router 自动 / manual=手动指定
+const kbMode = ref('all')
+const selectedCategories = ref([])
+const categoryTree = ref([])
+const routing = ref(null)
+
+const treeProps = { label: 'name', children: 'children' }
+
+// check-strictly 下父子不联动，因为后端会自行把父分类展开成整个子树，
+// 前端再勾上所有子节点只会让已选项看起来很冗长
+const routingTip = computed(() => {
+  const r = routing.value
+  if (!r || r.mode !== 'auto') return ''
+  return r.reason || ''
+})
+
+onMounted(async () => {
+  try {
+    categoryTree.value = await getCategories()
+  } catch (err) {
+    categoryTree.value = []
+  }
+})
+
 async function handleSend() {
   const q = question.value.trim()
   if (!q || loading.value) return
@@ -127,6 +192,7 @@ async function handleSend() {
   question.value = ''
   loading.value = true
   sourceCollapseActive.value = [] // 重置为折叠状态
+  routing.value = null
   scrollToBottom()
 
   try {
@@ -134,10 +200,13 @@ async function handleSend() {
       question: q,
       session_id: sessionId.value,
       history,
+      kb_mode: kbMode.value,
+      category_ids: kbMode.value === 'manual' ? selectedCategories.value : null,
     })
 
     queryStore.addMessage('assistant', res.answer)
     queryStore.updateContext(res.sources, res.similar_questions, res.session_id)
+    routing.value = res.routing || null
   } catch (err) {
     queryStore.addMessage('assistant', '抱歉，回答时出现错误，请稍后重试。')
   } finally {
@@ -148,6 +217,7 @@ async function handleSend() {
 
 function clearMessages() {
   queryStore.clearChat()
+  routing.value = null
 }
 
 function handleSelectQuestion(q) {
@@ -168,6 +238,55 @@ function scrollToBottom() {
 .chat-extra {
   margin-top: 4px;
   padding: 4px 14px 8px 46px;
+}
+
+/* ---------- 检索范围选择条 ---------- */
+.kb-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.kb-scope-icon {
+  color: var(--text-secondary);
+}
+
+.kb-scope-label {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+.kb-scope-select {
+  flex: 1;
+  min-width: 200px;
+  max-width: 420px;
+}
+
+.kb-scope-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-secondary);
+}
+
+/* ---------- 自动路由提示 ---------- */
+.routing-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 14px 0 46px;
+  padding: 7px 11px;
+  border-radius: var(--r-md);
+  background: var(--fill-quaternary);
+  color: var(--text-secondary);
+  font-size: var(--fs-caption);
+  line-height: 1.5;
+}
+
+.routing-tip .el-icon {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
 }
 
 .collapse-title {

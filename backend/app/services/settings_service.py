@@ -46,6 +46,7 @@ class SettingsService:
             # 问答参数（实时生效）
             "qa": {
                 "deepseek_model": settings.deepseek_model,
+                "router_model": settings.router_model,
                 "max_history_turns": 10,
                 "summarize_max_chars": 8000,
             },

@@ -11,7 +11,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     # DeepSeek API
     deepseek_api_key: str = ""
-    deepseek_model: str = "deepseek-chat"
+    # deepseek-chat / deepseek-reasoner 两个旧别名已于 2026-07-24 下线
+    deepseek_model: str = "deepseek-v4-flash"
+    # 知识库自动路由用的小模型
+    router_model: str = "deepseek-v4-flash"
 
     # Embedding 模型
     embedding_model_name: str = "BAAI/bge-base-zh-v1.5"

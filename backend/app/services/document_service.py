@@ -15,6 +15,7 @@ from app.core.index_manager import IndexManager
 from llama_index.core import Document as LlamaDocument
 from app.core.llama_index_setup import get_embed_model
 from app.utils.file_utils import FileUtils
+from app.utils.category_tree import descendant_ids
 from app.services.settings_service import SettingsService
 
 
@@ -169,21 +170,7 @@ class DocumentService:
 
     def _descendant_ids(self, cats: dict, cat_id: str) -> list:
         """收集某分类的全部子孙分类 ID"""
-        children_map = {}
-        for cid, cat in cats.items():
-            pid = cat.get("parent_id")
-            if pid:
-                children_map.setdefault(pid, []).append(cid)
-
-        result = []
-        stack = list(children_map.get(cat_id, []))
-        while stack:
-            cid = stack.pop()
-            if cid in result:
-                continue
-            result.append(cid)
-            stack.extend(children_map.get(cid, []))
-        return result
+        return descendant_ids(cats, cat_id)
 
     def create_category(self, name: str, parent_id: str = None,
                         description: str = "") -> dict:

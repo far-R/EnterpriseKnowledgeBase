@@ -29,6 +29,8 @@ async def ask_question(
             question=req.question,
             user_id=user.get("id", ""),
             category_ids=req.category_ids,
+            kb_mode=req.kb_mode,
+            role=user.get("role", ""),
         )
         return result
     except Exception as e:
@@ -50,6 +52,8 @@ async def chat_conversation(
             user_id=user.get("id", ""),
             session_id=req.session_id or "",
             category_ids=req.category_ids,
+            kb_mode=req.kb_mode,
+            role=user.get("role", ""),
         )
         return result
     except Exception as e:

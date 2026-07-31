@@ -15,10 +15,21 @@ class SourceInfo(BaseModel):
     category: str = ""
 
 
+class RoutingInfo(BaseModel):
+    """检索范围决策信息"""
+    mode: str = "all"
+    category_ids: Optional[list[str]] = None
+    reason: str = ""
+    fallback: bool = False
+    effective_category_ids: Optional[list[str]] = None
+
+
 class AskRequest(BaseModel):
     """单轮问答请求"""
     question: str
-    category_ids: Optional[list[str]] = None  # 限定知识库范围
+    category_ids: Optional[list[str]] = None  # 限定知识库范围（manual 模式下生效）
+    # all=全部 / manual=手动指定 / auto=Router 自动决定；默认 all 保持旧行为
+    kb_mode: str = "all"
 
 
 class ChatRequest(BaseModel):
@@ -27,6 +38,7 @@ class ChatRequest(BaseModel):
     session_id: Optional[str] = None
     history: Optional[list[dict]] = None  # [{"role": "user"/"assistant", "content": "..."}]
     category_ids: Optional[list[str]] = None
+    kb_mode: str = "all"
 
 
 class AskResponse(BaseModel):
@@ -35,6 +47,7 @@ class AskResponse(BaseModel):
     sources: list[SourceInfo] = []
     similar_questions: list[str] = []
     session_id: str = ""
+    routing: Optional[RoutingInfo] = None
 
 
 class SummarizeRequest(BaseModel):

@@ -7,10 +7,14 @@ python-multipart==0.0.20
 pydantic==2.10.3
 pydantic-settings==2.7.0
 
-# LlamaIndex 核心框架
+# LlamaIndex（仅用于 Embedding / 切片 / 文档解析）
 llama-index==0.12.2
 llama-index-vector-stores-chroma==0.4.2
 llama-index-embeddings-huggingface==0.5.1
+
+# LangChain（LLM 调用层 + Router 路由链）
+langchain==1.2.18
+langchain-deepseek==1.1.0
 
 # 向量数据库
 chromadb==0.6.3

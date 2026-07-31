@@ -1,75 +1,81 @@
-"""DeepSeek API 调用封装 - 异步 + 重试机制"""
+"""DeepSeek 调用封装 - 基于 LangChain ChatDeepSeek"""
 
-import time
-from typing import List, Optional
+from typing import List, Union
 
-import httpx
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    SystemMessage,
+)
+from langchain_deepseek import ChatDeepSeek
+
+
+_ROLE_TO_MESSAGE = {
+    "system": SystemMessage,
+    "user": HumanMessage,
+    "human": HumanMessage,
+    "assistant": AIMessage,
+    "ai": AIMessage,
+}
+
+
+def to_lc_messages(messages: List[Union[dict, BaseMessage]]) -> List[BaseMessage]:
+    """把 {"role": ..., "content": ...} 转成 LangChain 消息对象
+
+    多轮对话的 history 由前端以 dict 形式传入，这里统一收口转换。
+    """
+    converted: List[BaseMessage] = []
+    for msg in messages or []:
+        if isinstance(msg, BaseMessage):
+            converted.append(msg)
+            continue
+        role = (msg.get("role") or "user").lower()
+        content = msg.get("content") or ""
+        converted.append(_ROLE_TO_MESSAGE.get(role, HumanMessage)(content=content))
+    return converted
 
 
 class LLMClient:
-    """大模型 API 调用客户端"""
+    """大模型调用客户端"""
 
-    def __init__(self, api_key: str, model: str = "deepseek-chat"):
-        self.api_key = api_key
-        self.model = model
-        self.base_url = "https://api.deepseek.com/v1"
-        self.client = httpx.AsyncClient(timeout=60)
-        self._stats = {"total_calls": 0, "total_tokens": 0, "errors": 0}
-
-    async def call(
+    def __init__(
         self,
-        messages: List[dict],
+        api_key: str,
+        model: str = "deepseek-v4-flash",
         temperature: float = 0.1,
         max_tokens: int = 2048,
-    ) -> str:
-        """调用 DeepSeek API"""
-        self._stats["total_calls"] += 1
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": self.model,
-            "messages": messages,
-            "temperature": temperature,
-            "max_tokens": max_tokens,
-        }
+        max_retries: int = 3,
+        timeout: int = 60,
+    ):
+        self.model = model
+        # max_retries 由 SDK 内部做异步退避重试，不会像 time.sleep 那样阻塞事件循环
+        self.llm = ChatDeepSeek(
+            model=model,
+            api_key=api_key,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            max_retries=max_retries,
+            timeout=timeout,
+        )
+
+    async def call(self, messages: List[Union[dict, BaseMessage]]) -> str:
+        """调用模型并返回文本内容"""
         try:
-            response = await self.client.post(
-                f"{self.base_url}/chat/completions",
-                headers=headers,
-                json=payload,
-            )
-            response.raise_for_status()
-            data = response.json()
-            usage = data.get("usage", {})
-            self._stats["total_tokens"] += usage.get("total_tokens", 0)
-            return data["choices"][0]["message"]["content"]
+            response = await self.llm.ainvoke(to_lc_messages(messages))
         except Exception as e:
-            self._stats["errors"] += 1
             raise RuntimeError(f"DeepSeek API 调用失败: {e}")
 
-    async def call_with_retry(
-        self,
-        messages: List[dict],
-        temperature: float = 0.1,
-        max_retries: int = 3,
-    ) -> str:
-        """带重试机制的 API 调用"""
-        last_error = None
-        for attempt in range(max_retries):
-            try:
-                return await self.call(messages, temperature)
-            except Exception as e:
-                last_error = e
-                if attempt < max_retries - 1:
-                    wait = 2 ** attempt
-                    print(f"[LLM] 调用失败，{wait}s 后重试 ({attempt+1}/{max_retries})")
-                    time.sleep(wait)
-        raise RuntimeError(f"DeepSeek API 调用在 {max_retries} 次重试后仍失败: {last_error}")
+        content = response.content
+        if isinstance(content, list):
+            # 部分模型会返回分段内容块，拼接为纯文本
+            parts = [
+                block.get("text", "") if isinstance(block, dict) else str(block)
+                for block in content
+            ]
+            return "".join(parts)
+        return content
 
-    async def close(self):
-        await self.client.aclose()
-
-    def get_stats(self) -> dict:
-        return dict(self._stats)
+    async def call_with_retry(self, messages: List[Union[dict, BaseMessage]]) -> str:
+        """兼容旧调用点；重试已由 ChatDeepSeek 的 max_retries 承担"""
+        return await self.call(messages)

@@ -45,23 +45,21 @@ class HybridRetriever:
         self.chroma_client = chroma_client
 
     def _get_collections_for_user(self, category_ids: Optional[List[str]] = None) -> List[str]:
-        """获取用户有权限访问的 Collection 列表"""
+        """获取用户有权限访问的 Collection 列表
+
+        集合名由 IndexManager 按 kb_{category_id} 确定性生成，所以直接拼名字
+        与现有集合求交即可，不必对每个集合 get_collection 反查 metadata。
+
+        注意 category_ids 需由调用方预先展开为「自身 + 全部子孙」，
+        因为向量层按分类节点隔离，不保存父子关系。
+        """
         # Chroma v0.6+ 中 list_collections 返回字符串列表（集合名）
-        collection_names: List[str] = self.chroma_client.list_collections()
+        collection_names: List[str] = [str(n) for n in self.chroma_client.list_collections()]
         if not category_ids:
             return collection_names
 
-        # 按 category_id 筛选：需要 get_collection 来读取 metadata
-        filtered = []
-        for name in collection_names:
-            try:
-                col = self.chroma_client.get_collection(name)
-                cat_id = col.metadata.get("category_id") if col.metadata else None
-                if cat_id in category_ids:
-                    filtered.append(name)
-            except Exception:
-                continue
-        return filtered
+        wanted = {f"kb_{cat_id}" for cat_id in category_ids}
+        return [name for name in collection_names if name in wanted]
 
     def semantic_search(
         self,
