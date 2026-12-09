@@ -28,7 +28,7 @@ def init():
     print("  ✓ data/documents/")
     print("  ✓ data/chroma_db/")
     print("  ✓ data/logs/")
-    print("  ✓ models/bge-large-zh-v1.5/")
+    print("  ✓ models/bge-base-zh-v1.5/")
 
     # 2. 初始化用户数据（含默认超级管理员）
     print("\n[2/3] 初始化用户数据...")
@@ -54,7 +54,7 @@ def init():
         print(f"  ! 模型目录为空: {model_path}")
         print("  ! 首次运行将从 HuggingFace 自动下载（约 2GB）")
         print("  ! 或手动下载后放入该目录")
-        print("    下载地址: https://modelscope.cn/models/BAAI/bge-large-zh-v1.5")
+        print("    下载地址: https://modelscope.cn/models/BAAI/bge-base-zh-v1.5")
 
     print("\n" + "=" * 50)
     print("初始化完成！")
